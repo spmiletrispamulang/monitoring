@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitoring Kelas & Guru SPMI</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- SweetAlert2 untuk Pop-up Alert -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  
+  <style>
+    body {
+      background-color: #f4f7f6;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .header-spmi {
+      background: linear-gradient(135deg, #0d6efd, #0dcaf0);
+      color: white;
+      padding: 20px 0;
+      border-radius: 0 0 20px 20px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    .card {
+      border: none;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+      margin-bottom: 20px;
+    }
+    /* Loading Overlay */
+    #loadingOverlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(255,255,255,0.9);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+    .spinner-border { width: 3rem; height: 3rem; color: #0d6efd; }
+  </style>
+</head>
+<body>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay">
+    <div class="spinner-border" role="status"></div>
+    <h5 class="mt-3 text-primary">Mengambil Data dari Database...</h5>
+    <p class="text-muted small">Mohon tunggu sebentar</p>
+  </div>
+
+  <div class="header-spmi text-center">
+    <h4 class="fw-bold mb-0">Form Monitoring SPMI</h4>
+    <p class="mb-0 text-light small">SMK Letris Indonesia 2</p>
+  </div>
+
+  <div class="container pb-5">
+    
+    <!-- Info Jadwal Collapse -->
+    <div class="card">
+      <div class="card-header bg-warning text-dark fw-bold d-flex justify-content-between align-items-center" 
+           data-bs-toggle="collapse" data-bs-target="#jadwalCollapse" style="cursor: pointer;">
+        <span>🕒 Lihat Jadwal Jam Pelajaran</span>
+        <span>▼</span>
+      </div>
+      <div id="jadwalCollapse" class="collapse">
+        <div class="card-body p-0">
+          <table class="table table-sm table-striped text-center mb-0" style="font-size: 0.85rem;">
+            <thead class="table-dark">
+              <tr><th>Jam / Keterangan</th><th>Waktu</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Jam Ke 1</td><td>07.00 – 08.00</td></tr>
+              <tr><td>Jam Ke 2</td><td>08.00 – 08.40</td></tr>
+              <tr><td>Jam Ke 3</td><td>08.40 – 09.20</td></tr>
+              <tr class="table-danger fw-bold"><td>Istirahat Ke 1</td><td>09.20 – 09.50</td></tr>
+              <tr><td>Jam Ke 4</td><td>09.50 – 10.30</td></tr>
+              <tr><td>Jam Ke 5</td><td>10.30 – 11.10</td></tr>
+              <tr><td>Jam Ke 6</td><td>11.10 – 11.50</td></tr>
+              <tr class="table-danger fw-bold"><td>Istirahat Ke 2</td><td>11.50 – 12.35</td></tr>
+              <tr><td>Jam Ke 7</td><td>12.35 – 13.15</td></tr>
+              <tr><td>Jam Ke 8</td><td>13.15 – 13.55</td></tr>
+              <tr><td>Jam Ke 9</td><td>13.55 – 14.35</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form Utama -->
+    <form id="formMonitoring">
+      
+      <!-- Bagian 1: Data Umum -->
+      <div class="card">
+        <div class="card-body">
+          <h5 class="card-title border-bottom pb-2 mb-3">📍 Data Petugas & Kelas</h5>
+          
+          <div class="mb-3">
+            <label class="form-label">Tanggal</label>
+            <input type="date" class="form-control" id="tanggal" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Nama Petugas (Guru BK)</label>
+            <input type="text" class="form-control" id="nama_petugas" placeholder="Masukkan nama Anda" required>
+          </div>
+          <div class="row">
+            <div class="col-6 mb-3">
+              <label class="form-label">Tingkat</label>
+              <select class="form-select" id="tingkat" onchange="filterKelas()" required>
+                <option value="">-- Pilih --</option>
+                <option value="X">Kelas X</option>
+                <option value="XI">Kelas XI</option>
+                <option value="XII">Kelas XII</option>
+              </select>
+            </div>
+            <div class="col-6 mb-3">
+              <label class="form-label">Kelas</label>
+              <select class="form-select" id="kelas" onchange="renderSiswa()" required>
+                <option value="">-- Pilih --</option>
+                <!-- Kelas diisi via JS -->
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-6 mb-3">
+              <label class="form-label">Jam Ke (cth: 1 atau 4-5)</label>
+              <input type="text" class="form-control" id="jam_ke" placeholder="1-2" required>
+            </div>
+            <div class="col-6 mb-3">
+              <label class="form-label">Mata Pelajaran</label>
+              <select class="form-select" id="mata_pelajaran" required>
+                <option value="">-- Pilih --</option>
+                <!-- Mapel diisi via JS -->
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bagian 2: Data Guru -->
+      <div class="card">
+        <div class="card-body">
+          <h5 class="card-title border-bottom pb-2 mb-3">👨‍🏫 Kondisi Guru</h5>
+          
+          <div class="mb-3">
+            <label class="form-label">Apakah Guru Hadir?</label>
+            <select class="form-select" id="status_guru" onchange="toggleGuruAbsen()" required>
+              <option value="Hadir">Hadir</option>
+              <option value="Tidak Hadir">Tidak Hadir / Kosong</option>
+            </select>
+          </div>
+
+          <div id="boxGuruAbsen" style="display: none;">
+            <div class="mb-3">
+              <label class="form-label text-danger">Nama Guru yang Tidak Hadir</label>
+              <select class="form-select" id="nama_guru_absen">
+                <option value="">-- Pilih Nama Guru --</option>
+                <!-- Guru diisi via JS -->
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Keterangan / Kondisi Tugas</label>
+              <textarea class="form-control" id="keterangan_tugas" rows="2" placeholder="Cth: Ada info dan ada tugas dari grup WA..."></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bagian 3: Absensi Siswa -->
+      <div class="card">
+        <div class="card-body p-3">
+          <h5 class="card-title border-bottom pb-2 mb-3">👥 Absensi Siswa</h5>
+          <p class="text-muted small">Daftar siswa akan muncul otomatis setelah Anda memilih Kelas di atas.</p>
+          
+          <div class="table-responsive">
+            <table class="table table-bordered table-sm align-middle" style="font-size: 0.9rem;">
+              <thead class="table-light">
+                <tr>
+                  <th width="5%">No</th>
+                  <th width="60%">Nama Siswa</th>
+                  <th width="35%">Status</th>
+                </tr>
+              </thead>
+              <tbody id="tbodySiswa">
+                <tr><td colspan="3" class="text-center text-muted">Belum ada kelas yang dipilih</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary w-100 py-3 fw-bold rounded-pill" id="btnSubmit">
+        🚀 KIRIM DATA MONITORING
+      </button>
+
+    </form>
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  
+  <script>
+    // URL API Google Apps Script Anda (JANGAN DIUBAH)
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzbirZGDpSf-PDyePGMUNgNIxo62V4uSdCBG5teCDM5ZDxSUa1bzjIRqGJDTjamXLlsAA/exec';
+    
+    let masterData = {}; // Menyimpan semua data dari Google Sheets
+
+    // Set Tanggal Hari Ini secara otomatis
+    document.getElementById('tanggal').valueAsDate = new Date();
+
+    // Mengambil Data Saat Web Dibuka
+    window.onload = function() {
+      fetch(API_URL)
+        .then(response => response.json())
+        .then(res => {
+          if(res.status === 'success') {
+            masterData = res.data;
+            populateDropdowns();
+            document.getElementById('loadingOverlay').style.display = 'none';
+          } else {
+            Swal.fire('Error!', 'Gagal memuat data: ' + res.message, 'error');
+          }
+        })
+        .catch(err => {
+          Swal.fire('Koneksi Error!', 'Pastikan internet stabil dan Refresh halaman.', 'error');
+        });
+    }
+
+    // Mengisi Dropdown Mapel dan Guru
+    function populateDropdowns() {
+      const ddlMapel = document.getElementById('mata_pelajaran');
+      masterData.mapel.forEach(m => {
+        ddlMapel.innerHTML += `<option value="${m}">${m}</option>`;
+      });
+
+      const ddlGuru = document.getElementById('nama_guru_absen');
+      masterData.guru.forEach(g => {
+        ddlGuru.innerHTML += `<option value="${g}">${g}</option>`;
+      });
+    }
+
+    // Filter Kelas Berdasarkan Tingkat (X/XI/XII)
+    function filterKelas() {
+      const tingkat = document.getElementById('tingkat').value;
+      const ddlKelas = document.getElementById('kelas');
+      ddlKelas.innerHTML = '<option value="">-- Pilih Kelas --</option>';
+      
+      if(!tingkat) return;
+
+      const kelasTersedia = masterData.kelas.filter(k => k.tingkat.toString().trim() === tingkat);
+      kelasTersedia.forEach(k => {
+        ddlKelas.innerHTML += `<option value="${k.nama_kelas}">${k.nama_kelas}</option>`;
+      });
+      
+      // Reset tabel siswa jika ganti tingkat
+      renderSiswa();
+    }
+
+    // Menampilkan Tabel Daftar Siswa Sesuai Kelas
+    function renderSiswa() {
+      const kelasPilih = document.getElementById('kelas').value;
+      const tbody = document.getElementById('tbodySiswa');
+      tbody.innerHTML = ''; // bersihkan tabel
+
+      if(!kelasPilih) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">Belum ada kelas yang dipilih</td></tr>';
+        return;
+      }
+
+      const siswaKelasIni = masterData.siswa.filter(s => s.kelas.toString().trim() === kelasPilih);
+
+      if(siswaKelasIni.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-danger">Data siswa untuk kelas ini belum diinput di Spreadsheet</td></tr>';
+        return;
+      }
+
+      siswaKelasIni.forEach((s, index) => {
+        tbody.innerHTML += `
+          <tr>
+            <td class="text-center">${index + 1}</td>
+            <td>
+              <span class="fw-bold">${s.nama}</span><br>
+              <small class="text-muted">${s.nis} | ${s.jk}</small>
+            </td>
+            <td>
+              <select class="form-select form-select-sm status-siswa" data-nama="${s.nama}">
+                <option value="Hadir">Hadir</option>
+                <option value="Sakit">Sakit</option>
+                <option value="Izin">Izin</option>
+                <option value="Alfa">Alfa</option>
+              </select>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    // Sembunyikan/Tampilkan Form Guru Absen
+    function toggleGuruAbsen() {
+      const status = document.getElementById('status_guru').value;
+      const box = document.getElementById('boxGuruAbsen');
+      if(status === 'Tidak Hadir') {
+        box.style.display = 'block';
+      } else {
+        box.style.display = 'none';
+        document.getElementById('nama_guru_absen').value = '';
+        document.getElementById('keterangan_tugas').value = '';
+      }
+    }
+
+    // Proses Submit (Kirim Data ke Google Sheets)
+    document.getElementById('formMonitoring').addEventListener('submit', function(e) {
+      e.preventDefault(); // Mencegah reload halaman
+      
+      const btnSubmit = document.getElementById('btnSubmit');
+      
+      // Validasi Guru Jika Tidak Hadir
+      if(document.getElementById('status_guru').value === 'Tidak Hadir') {
+        if(document.getElementById('nama_guru_absen').value === '') {
+          Swal.fire('Peringatan', 'Silakan pilih Nama Guru yang tidak hadir!', 'warning');
+          return;
+        }
+      }
+
+      btnSubmit.innerHTML = '⏳ MENGIRIM DATA...';
+      btnSubmit.disabled = true;
+
+      // Kumpulkan data absensi siswa
+      let listSakit = [];
+      let listIzin = [];
+      let listAlfa = [];
+
+      document.querySelectorAll('.status-siswa').forEach(select => {
+        const nama = select.getAttribute('data-nama');
+        const status = select.value;
+        if(status === 'Sakit') listSakit.push(nama);
+        if(status === 'Izin') listIzin.push(nama);
+        if(status === 'Alfa') listAlfa.push(nama);
+      });
+
+      // Susun data untuk dikirim ke API
+      const payload = {
+        tanggal: document.getElementById('tanggal').value,
+        nama_petugas: document.getElementById('nama_petugas').value,
+        tingkat: document.getElementById('tingkat').value,
+        kelas: document.getElementById('kelas').value,
+        jam_ke: document.getElementById('jam_ke').value,
+        mata_pelajaran: document.getElementById('mata_pelajaran').value,
+        status_guru: document.getElementById('status_guru').value,
+        nama_guru_absen: document.getElementById('nama_guru_absen').value,
+        keterangan_tugas: document.getElementById('keterangan_tugas').value,
+        siswa_sakit: listSakit.join(', '), // gabungkan dengan koma
+        siswa_izin: listIzin.join(', '),
+        siswa_alfa: listAlfa.join(', ')
+      };
+
+      // Kirim lewat fetch API
+      fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      })
+      .then(response => response.json())
+      .then(res => {
+        btnSubmit.innerHTML = '🚀 KIRIM DATA MONITORING';
+        btnSubmit.disabled = false;
+        
+        if(res.status === 'success') {
+          Swal.fire({
+            title: 'Berhasil!',
+            text: 'Data monitoring berhasil disimpan ke Spreadsheet.',
+            icon: 'success',
+            confirmButtonText: 'Lanjut Keliling'
+          }).then(() => {
+            // Reset sebagian form saja, biarkan nama petugas dan tanggal tetap
+            document.getElementById('kelas').value = '';
+            document.getElementById('jam_ke').value = '';
+            document.getElementById('mata_pelajaran').value = '';
+            document.getElementById('status_guru').value = 'Hadir';
+            toggleGuruAbsen();
+            renderSiswa(); // hapus daftar siswa
+          });
+        } else {
+          Swal.fire('Gagal!', 'Error dari server: ' + res.message, 'error');
+        }
+      })
+      .catch(err => {
+        btnSubmit.innerHTML = '🚀 KIRIM DATA MONITORING';
+        btnSubmit.disabled = false;
+        Swal.fire('Koneksi Error!', 'Pastikan internet aktif.', 'error');
+      });
+    });
+  </script>
+</body>
+</html>
